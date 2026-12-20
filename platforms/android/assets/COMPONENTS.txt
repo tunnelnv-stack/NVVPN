@@ -1,0 +1,15 @@
+NVVPN Android 0.2.3
+
+Собственная Java-оболочка: интерфейс, импорт, VpnService, Keystore, исключения приложений, локальная диагностика, обновления.
+Copyright (C) 2026 NVVPN contributors. Оригинальный код NVVPN для Android распространяется по GPL-3.0-or-later. Лицензии сторонних компонентов сохраняются.
+
+Графика ConnectionArt.jpg и знак NV перенесены из NVVPN Windows. Исходный файл графики не изменён. Прежнее решение о лицензии охватывает права на оригинальную графику в той мере, в какой такие права существуют. Тексты сторонних лицензий сохранены отдельно.
+
+AmneziaWG Android 3.1, официальный APK v3.1.20260814: четыре неизменённые libwg-go.so (arm64-v8a, armeabi-v7a, x86, x86_64). Сторонний Android-интерфейс не включён. JNI ABI сохранён.
+Официальные исходники: https://github.com/amnezia-vpn/amneziawg-android
+Android-обвязка JNI: Apache License 2.0. AmneziaWG Go: MIT; Go runtime и golang.org/x/*: собственные BSD-совместимые лицензии и notices, приложенные в полном тексте. Точный состав и происхождение native-библиотек указаны в COMPONENTS.json и LICENSE-AUDIT.md комплекта.
+
+Wintun, WinDivert и Windows sing-box/sing-tun в Android APK не входят.
+Инструменты JDK / Android SDK используются при сборке и не упаковываются в APK.
+
+Исходники и сведения о составе опубликованного выпуска доступны в NVVPN-Android-0.2.3-Source.zip на странице https://github.com/tunnelnv-stack/NVVPN/releases/tag/android-v0.2.3
