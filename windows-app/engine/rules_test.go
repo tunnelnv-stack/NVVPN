@@ -53,3 +53,23 @@ func TestExclusionsProtectDefaultAndUnknownSites(t *testing.T){
         if strings.Contains(string(b),`"domain_regex"`){t.Fatal("unidentified sites must retain VPN default")}
     }
 }
+
+func TestEndpointChangeRouteIsolation(t *testing.T) {
+    in := validInput()
+    in.Rules = Rules{Mode:"except",Domains:[]string{"example.org"},Apps:[]string{"C:\\Apps\\Browser.exe"},Subdomains:true,VideoCompatibility:true}
+    in.DNS = []string{"192.0.2.53"}
+    var first string
+    for _,ip:=range []string{"192.0.2.10","192.0.2.21","192.0.2.10"} {
+        in.Endpoint=ip+":8443"; in.ExpectedIP=ip
+        if _,_,e:=options(in,&awgOutbound{},false);e!=nil{t.Fatal("invalid updated route")}
+        b,e:=routerConfig(in,false);if e!=nil{t.Fatal(e)}
+        var cfg map[string]any
+        if json.Unmarshal(b,&cfg)!=nil{t.Fatal("json")}
+        device:=cfg["inbounds"].([]any)[0].(map[string]any)
+        excluded:=device["route_exclude_address"].([]any)
+        r:=cfg["route"].(map[string]any)
+        if len(excluded)!=1||excluded[0]!=ip+"/32"||r["default_interface"]!="Ethernet"||r["final"]!="vpn"||device["auto_route"]!=true||device["strict_route"]!=true{t.Fatal("stale or incorrect endpoint route")}
+        normalized:=strings.ReplaceAll(string(b),ip+"/32","endpoint/32")
+        if first==""{first=normalized}else if normalized!=first{t.Fatal("unrelated routing changes")}
+    }
+}

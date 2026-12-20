@@ -3,7 +3,7 @@
 #endif
 #include "hashes.iss"
 #ifndef AppVersion
-#define AppVersion "0.4.7"
+#define AppVersion "0.4.10"
 #endif
 
 [Setup]

@@ -44,3 +44,29 @@ func TestAWGUDPAcrossMTUBoundary(t *testing.T) {
         })
     }
 }
+
+// Unanswered requests stay inside gVisor. No host TUN, route, or physical packet.
+func TestUnreachableEndpointDeadline(t *testing.T) {
+    tun,stack,e:=netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("192.0.2.11")},[]netip.Addr{netip.MustParseAddr("192.0.2.53")},1280)
+    if e!=nil{t.Fatal(e)}
+    // A real AWG device continuously consumes outgoing packets. Simulate a
+    // peer that drops them, never closing the queue under an active writer.
+    done:=make(chan struct{})
+    go func(){
+        defer close(done)
+        buf:=make([]byte,65536);sizes:=make([]int,1)
+        for {if _,err:=tun.Read([][]byte{buf},sizes,0);err!=nil{return}}
+    }()
+    defer func(){tun.Close();<-done}()
+    ctx,cancel:=context.WithTimeout(context.Background(),150*time.Millisecond)
+    defer cancel()
+    start:=time.Now()
+    a:=&awgOutbound{stack:stack,address:netip.MustParseAddr("192.0.2.11")}
+    if err:=probeUDP(ctx,a);err==nil||err.Error()!="udp-read"{t.Fatal("missing response not detected",err)}
+    if time.Since(start)>2*time.Second{t.Fatal("deadline not respected")}
+    // Exercise the actual first preflight too. Let both internal DNS attempts
+    // run to completion so the HTTP dialer finishes before the TUN is closed.
+    start=time.Now()
+    if err:=probe(context.Background(),stack,"192.0.2.10");err==nil||err.Error()!="https"{t.Fatal("preflight accepted silent peer")}
+    if elapsed:=time.Since(start);elapsed>22*time.Second{t.Fatal("preflight timeout exceeded")}else{t.Log("unanswered preflight stopped in",elapsed)}
+}

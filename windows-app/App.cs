@@ -346,6 +346,7 @@ namespace FinlandVPN
             Action<bool> check=b=>{if(!b)throw new Exception();};
             AgreementTests.Run(test,check,report);
             LocalDiagnostics.Tests(test,check,report);
+            EndpointTests.Run(test,check,report);
             test("Startup requests elevation only once and preserves user identity",()=>{
                 check(Startup.Decide(false,null,"S-1-5-21-1")==StartupAction.Elevate);
                 check(Startup.Decide(true,null,"S-1-5-21-1")==StartupAction.Open);

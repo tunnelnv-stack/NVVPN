@@ -33,7 +33,7 @@ $versionSource=Join-Path $out 'Version.generated.cs'
 ('[assembly: System.Reflection.AssemblyVersion("'+$Version+'.0")][assembly: System.Reflection.AssemblyInformationalVersion("'+$Version+'")]') | Set-Content -LiteralPath $versionSource -Encoding ascii
 $argsList+=@($versionSource)
 foreach($file in @('Updates.cs','UpdateInstall.cs','UpdateUI.cs','UpdateTests.cs','UpdateScenario.cs','UpdateTrust.cs')){$argsList+=(Join-Path $PSScriptRoot $file)}
-$argsList+=@((Join-Path $PSScriptRoot 'LocalDiagnostics.cs'),(Join-Path $PSScriptRoot 'Agreement.cs'),(Join-Path $PSScriptRoot 'AgreementDialog.cs'),(Join-Path $PSScriptRoot 'AgreementTests.cs'),(Join-Path $PSScriptRoot 'App.cs'),(Join-Path $PSScriptRoot 'MainWindow.cs'),(Join-Path $PSScriptRoot 'Lifecycle.cs'),(Join-Path $PSScriptRoot 'Startup.cs'),(Join-Path $root 'src\Profile.cs'),$hashSource)
+$argsList+=@((Join-Path $PSScriptRoot 'LocalDiagnostics.cs'),(Join-Path $PSScriptRoot 'Agreement.cs'),(Join-Path $PSScriptRoot 'AgreementDialog.cs'),(Join-Path $PSScriptRoot 'AgreementTests.cs'),(Join-Path $PSScriptRoot 'App.cs'),(Join-Path $PSScriptRoot 'Endpoint.cs'),(Join-Path $PSScriptRoot 'MainWindow.cs'),(Join-Path $PSScriptRoot 'Lifecycle.cs'),(Join-Path $PSScriptRoot 'Startup.cs'),(Join-Path $root 'src\Profile.cs'),$hashSource)
 $argsList+=('/resource:'+(Join-Path $PSScriptRoot 'MainWindow.xaml')+',MainWindow.xaml')
 $argsList+=('/resource:'+(Join-Path $PSScriptRoot 'assets\ConnectionArt.jpg')+',ConnectionArt.jpg')
 $argsList+=('/resource:'+(Join-Path $PSScriptRoot 'Agreement.ru.txt')+',Agreement.ru.txt')

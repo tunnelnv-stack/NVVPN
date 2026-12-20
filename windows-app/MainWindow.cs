@@ -21,7 +21,7 @@ namespace FinlandVPN
         readonly TextBox apps,domains;
         readonly CheckBox subdomains,video;
         readonly TextBlock status,hint,endpoint,session,check,notice,footer,connectIcon,connectLabel;
-        readonly Button connect,saveRules,saveSettings,import,browse,removeDomain,removeApp;
+        readonly Button connect,saveRules,saveSettings,import,browse,removeDomain,removeApp,deleteProfile;
         readonly StackPanel homePage,rulesPage,settingsPage,aboutPage;
         readonly Button homeNav,rulesNav,settingsNav,aboutNav;
         readonly ProfileStore store=new ProfileStore(Path.Combine(SplitData.Root,"Profiles"));
@@ -79,8 +79,10 @@ namespace FinlandVPN
             Find<TextBlock>("VersionText").Text="NVVPN "+version;Find<TextBlock>("SidebarVersion").Text=version+"  ·  WINDOWS";
             connect.Click+=async(s,e)=>{if(stopping||(busy&&!ready))return;if(busy){Stop(false);}else await Start();};
             Find<Button>("HelpButton").Click+=(s,e)=>MessageBox.Show(Window,"1. Добавьте свой файл .conf и выберите Ethernet или Wi-Fi.\n2. Отключите другой VPN вручную.\n3. Нажмите «Подключиться». Права Windows запрашиваются при открытии программы; само открытие VPN не включает.\n\nРаздел «Без VPN» содержит исключения. В настройках включена совместимость YouTube.\n\nВо время подключения окно можно закрыть — приложение останется в трее. Чтобы остановить VPN, нажмите «Отключиться» или выберите «Выход» в трее.","NVVPN",MessageBoxButton.OK,MessageBoxImage.Information);
-            profiles.SelectionChanged+=(s,e)=>{Profile p=profiles.SelectedItem as Profile;endpoint.Text=p==null?"Добавьте профиль":p.Endpoint.Split(':')[0];};
-            if(preview){profiles.Items.Add("Демонстрационный профиль");profiles.SelectedIndex=0;interfaces.Items.Add("Ethernet");interfaces.SelectedIndex=0;Apply(new SplitRules {domains=new[]{"vk.com","vk.ru","userapi.com"}});endpoint.Text="192.0.2.1";notice.Text="Демонстрация интерфейса. Соединение не запускалось.";return;}
+            deleteProfile=Find<Button>("DeleteProfileButton");
+            deleteProfile.Click+=(s,e)=>Guard(DeleteSelectedProfile);
+            SetupServer();
+            if(preview){profiles.Items.Add(new Profile{Name="FinlandVPN-Demo",Endpoint="192.0.2.1:8443"});profiles.SelectedIndex=0;interfaces.Items.Add("Ethernet");interfaces.SelectedIndex=0;Apply(new SplitRules {domains=new[]{"vk.com","vk.ru","userapi.com"}});endpoint.Text="192.0.2.1";notice.Text="Демонстрация интерфейса. Соединение не запускалось.";return;}
             Reload(selectedProfile);interfaces.ItemsSource=Engine.Interfaces();interfaces.SelectedIndex=0;Apply(SplitData.LoadExclusions());
             SetupTray();
             Window.StateChanged+=(s,e)=>{if(Window.WindowState==WindowState.Minimized){Window.Hide();tray.Visible=true;}};
@@ -115,30 +117,48 @@ namespace FinlandVPN
         void UpdateTray(){if(trayDisconnect!=null)trayDisconnect.Enabled=busy&&!stopping;if(tray!=null)tray.Text="NVVPN · "+(stopping?"Отключаемся":ready?"Подключён":busy?"Подключаемся":"Не подключён");}
         void Stop(bool exiting){
             if(!busy)return;
+            if(exiting)restartProfile=null;
+            if(stopping)return;
             stopping=true;ready=false;PrimaryAction("Отключение…","…",false);
             status.Text="Отключаемся";status.Foreground=Brush("#E8F0F5");hint.Text=exiting?"Завершаем соединение и закрываем приложение…":"Возвращаем обычное подключение…";
             notice.Text="VPN отключается. Дождитесь завершения перед новым подключением.";
-            footer.Text="Дождитесь завершения соединения";UpdateTray();if(!preview)engine.Stop();
+            footer.Text="Дождитесь завершения соединения";UpdateTray();UpdateServer();if(!preview)engine.Stop();
         }
         void Event(string ev,SplitRules rules){
             if(ev=="stopping"){Stop(exitRequested);return;}
             if(stopping)return;
             if(ev=="vpn-verified")check.Text="Доступ к серверу подтверждён";
             else if(ev=="udp-verified")check.Text="Проверки сервера пройдены";
-            else if(ev=="ready"){ready=true;connectedAt=DateTime.UtcNow;PrimaryAction("Отключить","■",true);status.Text="Подключён";status.Foreground=Brush("#BAF2DC");hint.Text="Ваш трафик идёт через VPN. Исключения — напрямую.";notice.Text=rules.video_compatibility?"VPN работает. Совместимость YouTube включена.":"VPN работает. Совместимость YouTube выключена.";footer.Text="Закрытие окна свернёт NVVPN в трей";UpdateTray();}
+            else if(ev=="ready"){ready=true;addressMessage="Проверены адрес выхода, HTTPS и DNS через VPN.";UpdateServer();connectedAt=DateTime.UtcNow;PrimaryAction("Отключить","■",true);status.Text="Подключён";status.Foreground=Brush("#BAF2DC");hint.Text="Ваш трафик идёт через VPN. Исключения — напрямую.";notice.Text=rules.video_compatibility?"VPN работает. Совместимость YouTube включена.":"VPN работает. Совместимость YouTube выключена.";footer.Text="Закрытие окна свернёт NVVPN в трей";UpdateTray();}
             else if(ev=="system-https-selected-vpn"||ev=="system-https-other-vpn")check.Text="Интернет через VPN проверен";
         }
         internal void PreviewState(string value){
-            if(value=="connecting"||value=="connected"||value=="stopping"){SetBusy(true);status.Text="Подключаемся";hint.Text="Проверяем сервер перед подключением…";if(value!="connecting")Event("ready",saved);if(value=="stopping")Stop(false);}
+            if(value=="empty"){profiles.Items.Clear();return;}
+            if(value=="endpoint-edit"){BeginAddress();return;}
+            if(value=="endpoint-pending"){
+                activeEndpoint="192.0.2.1:8443";previousHost="192.0.2.1";
+                ((Profile)profiles.SelectedItem).Endpoint="198.51.100.24:8443";
+                SetBusy(true);Event("ready",saved);return;
+            }
+            if(value=="connecting"||value=="connected"||value=="stopping"){activeEndpoint="192.0.2.1:8443";SetBusy(true);status.Text="Подключаемся";hint.Text="Проверяем сервер перед подключением…";if(value!="connecting")Event("ready",saved);if(value=="stopping")Stop(false);}
             else if(value=="idle"){SetBusy(false);status.Text="Не подключён";status.Foreground=Brush("#ECF5F8");hint.Text="Выберите профиль и подключитесь";session.Text="—";check.Text="Соединение будет проверено при подключении";notice.Text="Демонстрация интерфейса. Соединение не запускалось.";footer.Text="Готов к подключению";}
             else if(value=="error"){SetBusy(false);status.Text="Ошибка подключения";status.Foreground=Brush("#FFB4A9");hint.Text="Проверьте сеть и попробуйте ещё раз.";check.Text="Проверка соединения не завершена";}
         }
         internal static void TestPreview(Action<bool> assert){
             var w=new SplitWindow(true);assert(!w.engine.Diagnostics.Enabled&&w.Find<CheckBox>("DiagnosticsBox").IsChecked!=true);var content=(FrameworkElement)w.Window.Content;content.Measure(new Size(1000,780));content.Arrange(new Rect(0,0,1000,780));content.UpdateLayout();assert(!w.busy&&!w.engine.Running);
             for(int i=0;i<4;i++){w.Page(i);assert(new[]{w.homePage,w.rulesPage,w.settingsPage,w.aboutPage}[i].Visibility==Visibility.Visible);}
-            w.trayDisconnect=new System.Windows.Forms.ToolStripMenuItem();w.SetBusy(true);assert(w.trayDisconnect.Enabled&&!w.connect.IsEnabled&&w.connectLabel.Text=="Подключение…");w.Event("ready",w.saved);assert(w.ready&&!w.profiles.IsEnabled&&w.connect.IsEnabled);
-            w.Stop(false);w.Event("ready",w.saved);assert(!w.ready&&!w.connect.IsEnabled&&!w.trayDisconnect.Enabled&&w.status.Text=="Отключаемся");
-            w.SetBusy(false);assert(w.profiles.IsEnabled&&w.connect.IsEnabled&&!w.stopping);
+            w.Page(2);var port=w.Find<TextBox>("ServerPort");
+            assert(w.ipBox.IsReadOnly&&w.ipBox.Text=="192.0.2.1"&&port.IsReadOnly&&port.Text=="8443");
+            w.profiles.SelectedIndex=-1;assert(!w.editAddress.IsEnabled&&!w.deleteProfile.IsEnabled&&w.ipBox.Text==""&&port.Text=="—");
+            w.profiles.SelectedIndex=0;assert(w.editAddress.IsEnabled&&w.deleteProfile.IsEnabled);
+            w.updateInstalling=true;w.UpdateDeleteButton();assert(!w.deleteProfile.IsEnabled);w.updateInstalling=false;
+            w.BeginAddress();assert(!w.ipBox.IsReadOnly&&port.IsReadOnly);w.ipBox.Text="9.9.9.9";w.EndAddress();
+            assert(w.ipBox.Text=="192.0.2.1"&&!w.busy&&!w.engine.Running);
+            w.trayDisconnect=new System.Windows.Forms.ToolStripMenuItem();w.SetBusy(true);assert(w.trayDisconnect.Enabled&&!w.connect.IsEnabled&&w.connectLabel.Text=="Подключение…"&&!w.editAddress.IsEnabled);w.PreviewState("endpoint-pending");assert(w.ready&&!w.profiles.IsEnabled&&w.connect.IsEnabled);
+            assert(w.applyAddress.Visibility==Visibility.Visible&&w.undoAddress.Visibility==Visibility.Visible&&w.endpoint.Text=="192.0.2.1"&&w.ipBox.Text=="198.51.100.24"&&!w.engine.Running);
+            assert(!w.deleteProfile.IsEnabled);
+            w.Stop(false);w.Event("ready",w.saved);assert(!w.ready&&!w.connect.IsEnabled&&!w.trayDisconnect.Enabled&&!w.deleteProfile.IsEnabled&&w.status.Text=="Отключаемся");
+            w.SetBusy(false);assert(w.profiles.IsEnabled&&w.connect.IsEnabled&&!w.stopping&&w.deleteProfile.IsEnabled);
             w.domains.Text="example.com\r\nexample.org";w.domains.CaretIndex=0;w.RemoveLine(w.domains);assert(w.domains.Text=="example.org");
             w.video.IsChecked=false;var settings=w.ReadSection(true);assert(!settings.video_compatibility&&settings.domains.SequenceEqual(w.saved.domains));
             var rules=w.ReadSection(false);assert(rules.video_compatibility==w.saved.video_compatibility&&rules.domains.Single()=="example.org");
@@ -181,6 +201,7 @@ namespace FinlandVPN
         void Refresh()
         {
             UpdateTray();
+            UpdateDeleteButton();
             if((agreementPending||updateInstalling)&&!busy){connect.IsEnabled=false;return;}
             if(busy){if(ready){var elapsed=DateTime.UtcNow-connectedAt;session.Text=elapsed.TotalHours>=1?elapsed.ToString(@"h\:mm\:ss"):elapsed.ToString(@"mm\:ss");}return;}
             bool old=!preview&&Engine.OldVpnActive();bool profile=profiles.SelectedItem is Profile;bool nic=interfaces.SelectedItem is string;
@@ -193,7 +214,7 @@ namespace FinlandVPN
             AutomationProperties.SetName(connect,label);
             AutomationProperties.SetHelpText(connect,busy&&!ready&&!stopping?"Идёт проверка подключения. Отмена доступна в меню значка NVVPN в трее.":stopping?"Дождитесь завершения отключения.":ready?"Останавливает VPN и возвращает обычное подключение.":"Подключает VPN. Если профиль отсутствует, откроется выбор файла .conf.");
         }
-        void SetBusy(bool value){busy=value;ready=false;profiles.IsEnabled=interfaces.IsEnabled=apps.IsEnabled=domains.IsEnabled=subdomains.IsEnabled=video.IsEnabled=saveRules.IsEnabled=saveSettings.IsEnabled=import.IsEnabled=browse.IsEnabled=removeDomain.IsEnabled=removeApp.IsEnabled=!value;stopping=false;PrimaryAction(value?"Подключение…":"Подключиться",value?"…":"▶",!value);UpdateTray();}
+        void SetBusy(bool value){editingAddress=false;busy=value;ready=false;profiles.IsEnabled=interfaces.IsEnabled=apps.IsEnabled=domains.IsEnabled=subdomains.IsEnabled=video.IsEnabled=saveRules.IsEnabled=saveSettings.IsEnabled=import.IsEnabled=browse.IsEnabled=removeDomain.IsEnabled=removeApp.IsEnabled=!value;stopping=false;PrimaryAction(value?"Подключение…":"Подключиться",value?"…":"▶",!value);UpdateTray();UpdateServer();}
         void Apply(SplitRules r){loading=true;saved=r;apps.Text=String.Join(Environment.NewLine,r.apps);domains.Text=String.Join(Environment.NewLine,r.domains);subdomains.IsChecked=r.subdomains;video.IsChecked=r.video_compatibility;loading=false;}
         SplitRules Read(){var r=new SplitRules {mode="except",apps=Lines(apps.Text),domains=Lines(domains.Text),subdomains=subdomains.IsChecked==true,video_compatibility=video.IsChecked==true};r.Validate();return r;}
         static string[] Lines(string value){return value.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(s=>s.Trim()).Where(s=>s.Length>0).ToArray();}
@@ -207,29 +228,96 @@ namespace FinlandVPN
         void Reload(string id){var list=store.List();profiles.ItemsSource=list;profiles.SelectedItem=list.FirstOrDefault(p=>p.Id==id)??list.FirstOrDefault(p=>p.Name.EndsWith("Windows-Test",StringComparison.OrdinalIgnoreCase))??list.FirstOrDefault();}
         void Import(){if(preview||busy)return;var dialog=new OpenFileDialog {Filter="Профиль AmneziaWG (*.conf)|*.conf",InitialDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"VPN","Conf")};if(dialog.ShowDialog(Window)==true){Reload(store.Import(dialog.FileName).Id);preserveNotice=false;Refresh();}}
         void Browse(){if(preview||busy)return;var dialog=new OpenFileDialog {Filter="Приложение Windows (*.exe)|*.exe"};if(dialog.ShowDialog(Window)==true)apps.Text=(apps.Text.Trim()+Environment.NewLine+dialog.FileName).Trim();}
-        async System.Threading.Tasks.Task Start()
+        bool CanDeleteProfile(){
+            return profiles.SelectedItem is Profile&&!busy&&!stopping&&!agreementPending&&!updateInstalling&&!exitRequested&&!engine.Running;
+        }
+        void UpdateDeleteButton(){
+            deleteProfile.IsEnabled=CanDeleteProfile();
+            deleteProfile.ToolTip=busy?"Сначала отключите NVVPN.":profiles.SelectedItem==null?
+                "Выберите профиль.":"Удалить выбранный профиль только из NVVPN на этом компьютере.";
+        }
+        void DeleteSelectedProfile(){
+            if(preview||!CanDeleteProfile())return;
+            var selected=(Profile)profiles.SelectedItem;
+            string question="Удалить профиль «"+selected.Name+"» с этого компьютера?\nСервер "+selected.Endpoint+
+                "\n\nБудут удалены сохранённый профиль, его предыдущий адрес и кэш. Файл .conf, другие профили и доступ на сервере сохранятся."+
+                "\n\nДля восстановления понадобится файл .conf.";
+            if(MessageBox.Show(Window,question,"Удаление профиля",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(!CanDeleteProfile()||profiles.SelectedItem!=selected||UpdateInstall.Updating())return;
+            var remaining=profiles.Items.Cast<Profile>().Where(p=>p!=selected).ToList();
+            bool cleaned=RemoveLocalProfile(store,selected);
+            profiles.ItemsSource=remaining;
+            profiles.SelectedItem=remaining.FirstOrDefault();
+            preserveNotice=true;
+            notice.Text=remaining.Count==0?"Профиль удалён. Добавьте файл .conf для подключения.":"Профиль удалён с этого компьютера. Проверьте выбор перед подключением.";
+            status.Text="Не подключён";hint.Text=remaining.Count==0?"Добавьте профиль для подключения":"Выберите профиль и подключитесь";
+            check.Text="Соединение будет проверено при подключении";
+            Refresh();
+            if(!cleaned)MessageBox.Show(Window,"Профиль удалён, но не удалось полностью очистить его кэш или запись предыдущего адреса.","NVVPN",MessageBoxButton.OK,MessageBoxImage.Warning);
+        }
+        internal static bool RemoveLocalProfile(ProfileStore source,Profile selected){
+            if(selected==null||!System.Text.RegularExpressions.Regex.IsMatch(selected.Id??"",@"\A[a-f0-9]{32}\z"))
+                throw new UserError("Выберите профиль заново.");
+            var current=source.Load(selected.Id);
+            if(current.Name!=selected.Name||current.Config!=selected.Config||current.Endpoint!=selected.Endpoint)
+                throw new UserError("Профиль изменился. Откройте NVVPN заново и проверьте адрес.");
+            var folder=new DirectoryInfo(source.Root);
+            if(folder.Parent==null||folder.Name!="Profiles")throw new UserError("Папка профилей недоступна.");
+            string undo=Path.Combine(folder.FullName,selected.Id+".dpapi.endpoint-undo");
+            string cache=Path.Combine(folder.Parent.FullName,"Cache",selected.Id+".db");
+            SecureFiles.NoLinks(undo);SecureFiles.NoLinks(cache);
+            // Delete the selected record first. A locked record must keep its undo and cache.
+            source.Delete(selected.Id);
+            bool cleaned=true;
+            foreach(string path in new[]{undo,cache}){
+                try{SecureFiles.NoLinks(path);File.Delete(path);}
+                catch(DirectoryNotFoundException){}
+                catch(IOException){cleaned=false;}
+                catch(UnauthorizedAccessException){cleaned=false;}
+                catch(UserError){cleaned=false;}
+            }
+            return cleaned;
+        }
+        async System.Threading.Tasks.Task Start(bool addressOnly=false)
         {
             if(preview||busy||agreementPending||updateInstalling||UpdateInstall.Updating())return;
             agreementPending=true;
+            bool restart=false;
             try{
                 var profile=profiles.SelectedItem as Profile;if(profile==null){Import();return;}
                 connect.IsEnabled=false;
                 if(!Agreement.EnsureAccepted(Window)){preserveNotice=true;notice.Text="Соглашение не принято. Подключение не запускалось.";return;}
                 string nic=interfaces.SelectedItem as string;if(nic==null)throw new UserError("Выберите обычное подключение Ethernet или Wi-Fi.");
-                var rules=Read();SplitData.Save(rules);saved=rules;
+                if(!Engine.Interfaces().Contains(nic))throw new UserError("Выбранное подключение больше недоступно. Проверьте Ethernet или Wi-Fi.");
+                var rules=addressOnly?saved:Read();
+                if(!addressOnly&&SplitData.Json.Serialize(rules)!=SplitData.Json.Serialize(saved)){SplitData.Save(rules);saved=rules;}
+                activeEndpoint=profile.Endpoint;addressMessage=null;endpointError=false;
                 if(Engine.OldVpnActive())throw new UserError("Сначала вручную отключите прежний Finland VPN.");
                 if(!Engine.Admin)throw new UserError("Перезапустите NVVPN и подтвердите запрос прав Windows.");
                 preserveNotice=false;ready=false;SetBusy(true);Page(0);status.Text="Подключаемся";status.Foreground=Brush("#E8F0F5");hint.Text="Проверяем сервер перед подключением…";session.Text="—";check.Text="Проверяем доступ к интернету";notice.Text="Настройки обычного подключения сохраняются. Дождитесь проверки сервера.";
-                string failure=null;
+                string failure=null;bool stopped=false;
                 int code=await engine.Run("--run",SplitData.Envelope(profile,rules,nic,false),ev=>{
                     if(ev.StartsWith("error",StringComparison.Ordinal)){failure=ev;}
+                    if(ev=="stopped")stopped=true;
                     Event(ev,rules);
                 });
-                lastEngineExit=code;preserveNotice=code!=0;if(code!=0)notice.Text="Подключение не завершено. Проверьте сеть и настройки профиля.";
+                restart=ShouldRestart(code==0&&failure==null,stopped,restartProfile,profiles.SelectedItem as Profile,restartNic,interfaces.SelectedItem as string,exitRequested||updateInstalling);
+                lastEngineExit=code;preserveNotice=code!=0;
+                endpointError=code!=0;
+                addressMessage=code!=0?FailureText(failure):null;
+                if(code!=0){
+                    notice.Text=addressMessage+(previousHost==null?"":" Вернуть IP можно в настройках.");
+                    if(previousHost!=null&&!exitRequested)Page(2);
+                }
                 ready=false;status.Foreground=Brush(code==0?"#E8F0F5":"#FFB4A9");status.Text=code==0?"Отключён":"Не удалось подключиться";hint.Text=code==0?"Обычное подключение восстановлено":"Проверьте сеть и попробуйте ещё раз. Прежний клиент можно включить вручную.";check.Text=code==0?"Сеанс завершён":failure==null?"Проверка соединения не завершена":"Проверка соединения завершилась ошибкой";session.Text="—";
             }catch(System.ComponentModel.Win32Exception e){if(e.NativeErrorCode!=1223)Error(e);status.Text="Не подключён";hint.Text="Подключение не запускалось.";}
             catch(Exception e){Error(e);status.Text="Не подключён";hint.Text="Проверьте настройки и повторите подключение.";}
-            finally{agreementPending=false;ready=false;SetBusy(false);Refresh();if(exitRequested)Window.Close();}
+            finally{
+                restartProfile=null;restartNic=null;activeEndpoint=null;
+                agreementPending=false;ready=false;SetBusy(false);Refresh();if(exitRequested)Window.Close();
+            }
+            // Only after the previous child exited, its TUN was closed and its semaphore released.
+            if(restart&&!exitRequested)await Start(true);
         }
     }
 }

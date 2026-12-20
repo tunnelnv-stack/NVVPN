@@ -148,8 +148,12 @@
     "bytes": 9305
   },
   "windows-app/App.cs": {
-    "sha256": "9294e1ff26ddbe290c6deb52370e7787b97517253f3af972857de2f54c654a25",
-    "bytes": 32912
+    "sha256": "4b65f50a5eca44bd422b3e0914624ef748fc1ff445bf29399972c0ae3eae50ce",
+    "bytes": 32963
+  },
+  "windows-app/Endpoint.cs": {
+    "sha256": "49760fcbc302fb6e116b7fc595e1f3a7215b189aacce56d28ad64656e271516d",
+    "bytes": 24297
   },
   "windows-app/LICENSE-AUDIT.md": {
     "sha256": "d624f85dc8876166b5c680fce990406ef56cd255080a00a77eb7bbb2f7843e06",
@@ -168,12 +172,12 @@
     "bytes": 3603
   },
   "windows-app/MainWindow.cs": {
-    "sha256": "0c4bb12e9f407fa35e9ab9f772ea2a4a9ee72a89ab63da9a67616cc19d12e519",
-    "bytes": 27332
+    "sha256": "925e022cafad1f0b6edd821431db2fa589e5a9ff366bdbd3efe2df936fb5bb91",
+    "bytes": 34600
   },
   "windows-app/MainWindow.xaml": {
-    "sha256": "3992181aad669b2eeaca8f9694cf66f7afacfadbc0fa9a605c19439b5535051c",
-    "bytes": 34078
+    "sha256": "dcaea5c660a556184e123699a7c9e2a9e31becf58bb3452b4083d26945e6ecc7",
+    "bytes": 38505
   },
   "windows-app/OWN-CODE-LICENSE-DECISION.md": {
     "sha256": "88f5b30e80a7421449e9a4044f4ac16f4c273b4d2f33ec14cca925b1816a8c78",
@@ -184,8 +188,8 @@
     "bytes": 3865
   },
   "windows-app/README.md": {
-    "sha256": "918819c3bbc4400678638acd88567f31245f3a65e9b21c99b765a8e16504f087",
-    "bytes": 11233
+    "sha256": "e2e9fba6c2ce782b8336373f7b0f7eeaf9c69b38c9d672eb6b5d79d19a628ae9",
+    "bytes": 14404
   },
   "windows-app/RELEASE-GUIDE.md": {
     "sha256": "fac9ade2708c9a30c64c6043f4b2d2c87c14a8f3e9e55b80fc25882ede8bf5d0",
@@ -228,8 +232,8 @@
     "bytes": 14923
   },
   "windows-app/app.manifest": {
-    "sha256": "aa8717ec4931271ce3e11f02f3237f0c1029e600d221efb4d7c1b11a7e68d2bc",
-    "bytes": 743
+    "sha256": "eca06252a0e618e47cbee96898def2c22dc0d3eef316da830421f7ebc52feeb7",
+    "bytes": 744
   },
   "windows-app/assets/ART-PROVENANCE.md": {
     "sha256": "2d8d60a93eb17f42c9ed64884628737a294e5c3d83c3c264ab6fba972daa0c62",
@@ -244,8 +248,8 @@
     "bytes": 2836
   },
   "windows-app/build.ps1": {
-    "sha256": "bf0c6c4b31acf34fe4b84cb44dfd92a2553a0b425ae24ca93c29c61f40cefc88",
-    "bytes": 4571
+    "sha256": "baf63e993976d8945b838268cca96d9a23a904500b938de02dd8cf023757f36b",
+    "bytes": 4611
   },
   "windows-app/engine/cache_test.go": {
     "sha256": "abca6995a7083cb359d064e294e73141b8550fa3add7d332dbc209e758f45438",
@@ -280,12 +284,12 @@
     "bytes": 5682
   },
   "windows-app/engine/rules_test.go": {
-    "sha256": "12829755635c52ec783d8b01561d87186bf248f5b12e71855b47d062f3b7c765",
-    "bytes": 3310
+    "sha256": "a7fdf2dd9d3c8b72d3a007b18f4c7f283816c1e400f91e5dcf1944c26c0f03a4",
+    "bytes": 4502
   },
   "windows-app/engine/udp_mtu_test.go": {
-    "sha256": "b97d7ccebb05c62a0ce349ac132cf9187b88f49e4474cac727f8fa59f84fd429",
-    "bytes": 2353
+    "sha256": "8240c49b99762e2046c856fc976bcf9a79d20824c673decf3493087cc6aa9cd6",
+    "bytes": 3896
   },
   "windows-app/engine/udp_router_test.go": {
     "sha256": "49e7b6422a7c5fe8823c84d25c2f2d758a6c9c063abb82e16ffae2810616a671",
@@ -296,16 +300,16 @@
     "bytes": 2836
   },
   "windows-app/installer/NVVPN.iss": {
-    "sha256": "ff8afd8b014e4c33a5b4872bc6185bdc97ff5f0a8264098c2eeb719386ee033c",
-    "bytes": 6050
+    "sha256": "31c432668b03949080924eda9476adc5c903d7fdde9eb06c07f8fb9a25f836a9",
+    "bytes": 6051
   },
   "windows-app/installer/make-icon.ps1": {
     "sha256": "e3501b65a0c861f836e971c96ee7fae7e02f70185615156f732d4a61568f0815",
     "bytes": 2114
   },
   "windows-app/package.py": {
-    "sha256": "93ae8a8b4f9bc5f05abe8ffb96b5e2f628fdfbb60782a72f54970d578c29eee2",
-    "bytes": 12559
+    "sha256": "feede885460f83bf16f86fe4fcf2058bac3be60f3f48c0af217a87eccb80eb15",
+    "bytes": 12585
   },
   "windows-app/prepare-repository.py": {
     "sha256": "bd6c72eefc695cf6ac5cd45ad2394c05b857d230c40d9d57ba00d3f07f9531b7",
@@ -316,11 +320,11 @@
     "bytes": 716
   },
   "windows-app/release-notes.txt": {
-    "sha256": "58f56e9b7a31e74deaa867629f37f27b648acd0f912d79198bfd1e7b325c6e65",
-    "bytes": 86
+    "sha256": "6801c31f82d7b2a641924b99dc467b5192bb6ae5f0ae30becb164a452e085746",
+    "bytes": 315
   },
   "windows-app/release-version.txt": {
-    "sha256": "02b943ece3888f9bcccb8c6265cdc627787bcab24cfcffe9779eb20f5a7d08fb",
-    "bytes": 7
+    "sha256": "0fc23e16b8890add73b56d156b56dd07318a07ea6c0d5f2dbb3040261935207f",
+    "bytes": 8
   }
 }
